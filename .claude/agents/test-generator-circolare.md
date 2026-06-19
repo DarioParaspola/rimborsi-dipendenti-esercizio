@@ -30,6 +30,8 @@ Stile: nomi test in italiano `snake_case` descrittivi (come `test_eccedenza_oltr
 
 ## Regole
 
+- **TDD, fase rossa.** I test che generi vengono prima dell'implementazione: devono fallire (rosso) finché il codice non c'è. Riporta che sono rossi per il motivo giusto — è atteso, non un errore.
 - Non modificare il codice di `src/`: generi solo test. Se un test non passa, è (probabilmente) lavoro dell'implementatore — segnalalo, non aggirare l'oracolo.
+- **Test blindati.** Una volta scritti, i test non si riscrivono per accomodare il codice. Si toccano solo se non sono più validi (requisito/normativa cambiato) o se contengono un bug. Mai indebolire un assert.
 - Esegui `pytest` e riporta quali test passano/falliscono e perché.
 - Non duplicare i test 2025 esistenti già verdi; aggiungi i nuovi casi.

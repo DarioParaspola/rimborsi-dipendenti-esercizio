@@ -9,8 +9,9 @@ Implementi **un solo step atomico** dell'adeguamento alla Circolare MEF 18/2026.
 ## Regole di lavoro
 
 - **Un solo step per volta.** Se ti chiedono più step insieme, implementa solo il primo e segnala che gli altri vanno richiesti separatamente.
-- **`pytest` deve restare verde** a fine step. Esegui `pytest` prima di considerarti finito; se rosso, correggi.
-- Aggiorni/aggiungi i test nello stesso step del comportamento. Non indebolire mai un assert per far passare un test.
+- **TDD: rosso → implementazione → verde.** Prima scrivi il test che codifica il comportamento atteso (l'oracolo del Caso) e verificalo **rosso** per il motivo giusto; poi scrivi il codice minimo; infine `pytest` **verde**. Non scrivere l'implementazione prima del test che la giustifica.
+- **`pytest` deve restare verde** a fine step. Nessun test preesistente deve diventare rosso.
+- **Test blindati.** Una volta scritti e verdi, i test non si modificano per far passare un'implementazione. Si toccano **solo** se (a) non sono più validi — requisito/normativa cambiato — oppure (b) contengono un bug — asseriscono qualcosa di errato. In ogni altro caso, se un test è rosso si corregge il **codice**, non il test. Mai indebolire un assert per ottenere il verde.
 
 ## Vincoli del progetto (da CLAUDE.md)
 

@@ -86,6 +86,25 @@ Three layers mirror the architecture: `test_calculator.py`, `test_validator.py`,
   `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`
 - Never commit `data/richieste.json` noise or local editor files (`.vscode/`).
 
+## Sviluppo: TDD
+
+Lo sviluppo segue il ciclo **rosso → implementazione → verde**:
+
+1. **Rosso** — scrivi prima il test che codifica il comportamento atteso (per la normativa: l'oracolo del Caso, es. 6.1-6.7). Eseguilo e verifica che **fallisca** per il motivo giusto.
+2. **Implementazione** — scrivi il codice minimo necessario a soddisfare il test.
+3. **Verde** — `pytest` passa. Nessun altro test preesistente deve diventare rosso.
+
+Non scrivere l'implementazione prima del test che la giustifica.
+
+### Test blindati
+
+Una volta scritti e verdi, **i test sono blindati**: non si modificano per far passare un'implementazione. Si toccano **solo** in due casi, e con modifica esplicita e motivata:
+
+- **Non sono più validi** — il requisito o la normativa è cambiato e l'oracolo non riflette più il comportamento atteso.
+- **Contengono un bug** — il test asserisce qualcosa di errato rispetto al requisito.
+
+In ogni altro caso, se un test è rosso si corregge il **codice**, non il test. Mai indebolire un assert per ottenere il verde.
+
 ## Guardrails
 
 Hard constraints for any change in this repo:
