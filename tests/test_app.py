@@ -216,6 +216,111 @@ def test_lavoro_agile_2025_respinta_categoria_non_riconosciuta(client):
     assert richieste[0]["quota_esente"] == 0.0
 
 
+# ---------------------------------------------------------------------------
+# Step 9 – incompatibilità lavoro agile / trasferta (Sez. 5 / Caso 6.5 Circolare MEF 18/2026)
+# Questi test sono ROSSI finché:
+#   - src/incompatibilita.py non esiste
+#   - app._registra() non invoca incompatibilita.verifica() e non risponde
+#     con stato="respinta" / motivazione="incompatibilità lavoro agile / trasferta"
+# ---------------------------------------------------------------------------
+
+
+def nuova_richiesta_trasferta_italia(client, **campi):
+    """Helper per POST /nuova con trasferta_italia 2026."""
+    dati = {
+        "dipendente": "Marco Verdi",
+        "data": "2026-03-02",
+        "categoria": "trasferta_italia",
+        "importo": "250.00",
+        "giorni": "5",
+    }
+    dati.update(campi)
+    return client.post("/nuova", data=dati)
+
+
+def nuova_richiesta_agile(client, **campi):
+    """Helper per POST /nuova con lavoro_agile 2026."""
+    dati = {
+        "dipendente": "Marco Verdi",
+        "data": "2026-03-06",
+        "categoria": "lavoro_agile",
+        "importo": "10.50",
+        "giorni": "3",
+    }
+    dati.update(campi)
+    return client.post("/nuova", data=dati)
+
+
+def test_caso_6_5_seconda_richiesta_agile_respinta_per_incompatibilita(client):
+    """Caso 6.5: trasferta_italia 02-06/03/2026 (5 gg) poi agile 06-08/03/2026 (3 gg).
+
+    Il 06/03/2026 è coperto da entrambe → la seconda richiesta (agile) deve essere
+    respinta con motivazione esatta, quota_esente=0, quota_imponibile=0.
+    La prima richiesta deve restare valida.
+    """
+    # Prima richiesta: trasferta_italia 02/03/2026, 5 giorni → copre 02,03,04,05,06/03
+    nuova_richiesta_trasferta_italia(client)
+    # Seconda richiesta: lavoro_agile 06/03/2026, 3 giorni → copre 06,07,08/03 → overlap 06/03
+    risposta = nuova_richiesta_agile(client)
+    testo = risposta.get_data(as_text=True)
+    assert "respinta" in testo
+    assert "incompatibilità lavoro agile / trasferta" in testo
+
+    richieste = storage.carica()
+    assert len(richieste) == 2
+    # Prima richiesta: valida
+    assert richieste[0]["stato"] == "valida"
+    # Seconda richiesta: respinta per incompatibilità
+    assert richieste[1]["stato"] == "respinta"
+    assert richieste[1]["motivazione"] == "incompatibilità lavoro agile / trasferta"
+    assert richieste[1]["quota_esente"] == 0.0
+    assert richieste[1]["quota_imponibile"] == 0.0
+
+
+def test_caso_6_5_prima_trasferta_rimane_valida_dopo_respinta_agile(client):
+    """Caso 6.5: la rispinta per incompatibilità non altera lo stato della trasferta preesistente."""
+    nuova_richiesta_trasferta_italia(client)
+    nuova_richiesta_agile(client)
+
+    richieste = storage.carica()
+    trasferta = richieste[0]
+    assert trasferta["stato"] == "valida"
+    assert trasferta["quota_esente"] > 0.0
+
+
+def test_trasferta_respinta_non_blocca_agile_sovrapposto(client):
+    """Una trasferta RESPINTA non deve produrre incompatibilità per un agile successivo.
+
+    Se la prima trasferta è respinta (es. importo negativo), un agile con le stesse
+    date NON deve essere respinto per incompatibilità.
+    """
+    # Trasferta con importo negativo → respinta da validator, non per incompatibilità
+    nuova_richiesta_trasferta_italia(client, importo="-1.00")
+    # Agile sulle stesse date
+    risposta = nuova_richiesta_agile(client)
+    testo = risposta.get_data(as_text=True)
+
+    richieste = storage.carica()
+    assert richieste[0]["stato"] == "respinta"
+    # Il secondo record NON deve essere respinto per incompatibilità
+    assert richieste[1]["stato"] == "valida"
+    assert richieste[1]["quota_esente"] > 0.0
+    assert richieste[1]["motivazione"] != "incompatibilità lavoro agile / trasferta"
+
+
+def test_agile_senza_trasferte_nello_stesso_periodo_accettato(client):
+    """lavoro_agile 2026 senza trasferte sovrapposte: deve essere accettato normalmente."""
+    risposta = nuova_richiesta_agile(
+        client, data="2026-04-01", giorni="5", importo="17.50"
+    )
+    testo = risposta.get_data(as_text=True)
+    assert "registrata" in testo
+
+    richieste = storage.carica()
+    assert richieste[0]["stato"] == "valida"
+    assert richieste[0]["quota_esente"] > 0.0
+
+
 def test_cap_12_giornate_condiviso_nel_mese(client):
     """Due richieste lavoro_agile nello stesso mese: il cap 12 è condiviso.
 

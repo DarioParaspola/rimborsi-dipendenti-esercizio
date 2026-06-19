@@ -4,7 +4,7 @@ from datetime import date
 
 from flask import Flask, redirect, render_template, request, url_for
 
-from src import calculator, rules, storage, validator
+from src import calculator, incompatibilita, rules, storage, validator
 
 app = Flask(__name__)
 
@@ -39,6 +39,8 @@ def _registra(form):
         "data_presentazione": oggi.isoformat(),
     }
     ok, motivazione = validator.valida(richiesta, oggi=oggi)
+    if ok:
+        ok, motivazione = incompatibilita.verifica(richiesta, richieste)
     if ok:
         gia_riconosciuta = storage.esente_riconosciuta_nel_mese(
             richieste, richiesta["dipendente"], storage.mese(richiesta)
