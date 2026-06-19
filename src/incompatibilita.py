@@ -22,11 +22,11 @@ def verifica(richiesta, richieste_esistenti):
     ``(False, motivazione)``, altrimenti ``(True, "")``.
     """
     categoria = richiesta["categoria"]
+    if richiesta["data"] < rules.SOGLIA_REGIME_2026:
+        return (True, "")
     if categoria == "lavoro_agile":
         incompatibili = _TRASFERTE
     elif categoria in _TRASFERTE:
-        if richiesta["data"] < rules.SOGLIA_REGIME_2026:
-            return (True, "")
         incompatibili = ("lavoro_agile",)
     else:
         return (True, "")
@@ -37,7 +37,7 @@ def verifica(richiesta, richieste_esistenti):
             continue
         if esistente["categoria"] not in incompatibili:
             continue
-        if esistente["stato"] == "respinta":
+        if esistente["stato"] != "valida":
             continue
         if giornate_richiesta & storage.giornate_coperte(esistente):
             return (False, MOTIVAZIONE_INCOMPATIBILITA)

@@ -1,3 +1,5 @@
+import pytest
+
 from src import calculator
 
 
@@ -281,3 +283,11 @@ class TestRiduzioneEstero:
         """
         r = richiesta(categoria="trasferta_italia", data="2026-03-10", giorni=12)
         assert calculator.massimale_teorico(r) == 600.00
+
+
+def test_lavoro_agile_data_2025_solleva_valueerror():
+    """lavoro_agile e' ammesso solo dal 2026: massimale_teorico su data 2025
+    deve fallire esplicitamente con ValueError, non con KeyError (Sez. 7)."""
+    r = richiesta(categoria="lavoro_agile", data="2025-12-10", giorni=5)
+    with pytest.raises(ValueError):
+        calculator.massimale_teorico(r)

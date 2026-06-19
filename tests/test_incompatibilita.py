@@ -198,3 +198,19 @@ def test_piu_richieste_esistenti_almeno_una_sovrapposta():
     ok, motivazione = incompatibilita.verifica(agile, [trasferta_lontana, trasferta_sovrapposta])
     assert ok is False
     assert motivazione == MOTIVAZIONE_ATTESA
+
+
+def test_lavoro_agile_pre_2026_non_attiva_incompatibilita():
+    """L'incompatibilita' vale solo dal 2026: un lavoro_agile con data 2025
+    non e' ostativo, anche se una trasferta valida copre lo stesso giorno (Sez. 5/7)."""
+    agile = _richiesta("lavoro_agile", "2025-12-02", 3)
+    trasferta = _richiesta("trasferta_italia", "2025-12-02", 5)
+    assert incompatibilita.verifica(agile, [trasferta]) == (True, "")
+
+
+def test_richiesta_esistente_non_valida_non_blocca():
+    """Solo le richieste valide rilevano: una esistente con stato diverso da
+    'valida' (es. annullata) non deve produrre incompatibilita'."""
+    agile = _richiesta("lavoro_agile", "2026-03-06", 3)
+    trasferta = _richiesta("trasferta_italia", "2026-03-06", 5, stato="annullata")
+    assert incompatibilita.verifica(agile, [trasferta]) == (True, "")

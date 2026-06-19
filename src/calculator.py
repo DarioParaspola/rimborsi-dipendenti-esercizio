@@ -30,6 +30,8 @@ def massimale_teorico(richiesta, giornate_agili_gia=0):
     categoria = richiesta["categoria"]
     params = rules.parametri_per_data(richiesta["data"])
     if categoria == "lavoro_agile":
+        if richiesta["data"] < rules.SOGLIA_REGIME_2026:
+            raise ValueError("lavoro_agile non ammesso prima del 2026")
         tariffa = params["giornalieri"]["lavoro_agile"]
         ammesse = min(
             richiesta["giorni"],
