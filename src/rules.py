@@ -1,6 +1,10 @@
 """Parametri normativi vigenti per il calcolo dei rimborsi spese.
 
-Fonte: Circolare MEF n. 41/2024, in vigore per l'anno 2025.
+Fonte principale: Circolare MEF n. 18/2026, in vigore dal 01/01/2026.
+Regime transitorio: le richieste con data di sostenimento fino al 31/12/2025
+applicano i parametri della Circolare MEF n. 41/2024 (``MASSIMALI_2025``);
+dal 01/01/2026 si applicano i parametri aggiornati (``MASSIMALI_2026``).
+La funzione ``parametri_per_data(data)`` seleziona il set corretto.
 """
 
 MASSIMALI_2025 = {
@@ -74,4 +78,4 @@ CATEGORIE_A_GIORNATE = ("trasferta_italia", "trasferta_estero", "pasto", "lavoro
 # Numero massimo di giornate di lavoro agile rimborsabili nel mese (Sez. 7 Circolare MEF 18/2026).
 CAP_GIORNATE_AGILI_MESE = 12
 
-RIFERIMENTO_NORMATIVO = "Circolare MEF n. 41/2024"
+RIFERIMENTO_NORMATIVO = "Circolare MEF n. 18/2026 (regime transitorio: 41/2024 fino al 31/12/2025)"

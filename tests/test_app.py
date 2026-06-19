@@ -347,3 +347,52 @@ def test_cap_12_giornate_condiviso_nel_mese(client):
     assert richieste[0]["quota_imponibile"] == 0.00
     assert richieste[1]["quota_esente"] == 14.00
     assert richieste[1]["quota_imponibile"] == 7.00
+
+
+# ---------------------------------------------------------------------------
+# Step 10 – pagina /normativa mostra entrambi i regimi e riferimento aggiornato
+# Questo test è ROSSO finché:
+#   - rules.RIFERIMENTO_NORMATIVO non contiene "18/2026"
+#   - il template normativa.html non espone i massimali 2026
+#     (trasferta italia 50.00, estero 85.00, pasto 10.00, agile 3.50 €/g cap 12 gg,
+#      km 0.45, notte 170.00, plafond 1400.00)
+# I valori 2025 devono restare visibili (regime previgente).
+# ---------------------------------------------------------------------------
+
+
+def test_normativa_mostra_entrambi_i_regimi_e_riferimento_18_2026(client):
+    """Step 10 (rosso): GET /normativa deve esporre il riferimento 18/2026
+    e i massimali di entrambi i regimi (2025 previgente + 2026 vigente).
+
+    Valori oracolo letti da src/rules.py:
+      MASSIMALI_2026: trasferta_italia=50.00, trasferta_estero=85.00,
+                      pasto=10.00, lavoro_agile=3.50,
+                      km=0.45, notte=170.00, plafond=1400.00
+      CAP_GIORNATE_AGILI_MESE=12
+      MASSIMALI_2025: trasferta_italia=46.48, trasferta_estero=77.47,
+                      pasto=8.00, km=0.42, notte=150.00, plafond=1200.00
+    """
+    testo = client.get("/normativa").get_data(as_text=True)
+
+    assert client.get("/normativa").status_code == 200
+
+    # Riferimento normativo aggiornato
+    assert "18/2026" in testo
+
+    # Massimali regime 2026 (vigente)
+    assert "50.00" in testo   # trasferta_italia 2026
+    assert "85.00" in testo   # trasferta_estero 2026
+    assert "10.00" in testo   # pasto 2026
+    assert "3.50" in testo    # lavoro_agile 2026 (€/giorno)
+    assert "12" in testo      # CAP_GIORNATE_AGILI_MESE
+    assert "0.45" in testo    # km 2026
+    assert "170.00" in testo  # notte 2026
+    assert "1400.00" in testo  # plafond mensile 2026
+
+    # Massimali regime 2025 (previgente — entrambi i regimi devono comparire)
+    assert "46.48" in testo   # trasferta_italia 2025
+    assert "77.47" in testo   # trasferta_estero 2025
+    assert "8.00" in testo    # pasto 2025
+    assert "0.42" in testo    # km 2025
+    assert "150.00" in testo  # notte 2025
+    assert "1200.00" in testo  # plafond mensile 2025

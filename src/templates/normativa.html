@@ -4,6 +4,7 @@
 <h1>Normativa vigente</h1>
 <p class="nota">Parametri applicati dal sistema. Fonte: {{ rules.RIFERIMENTO_NORMATIVO }}.</p>
 
+<h2>Regime dal 01/01/2026 — Circolare MEF n. 18/2026</h2>
 <table class="tabella">
   <thead>
     <tr>
@@ -12,7 +13,63 @@
     </tr>
   </thead>
   <tbody>
-    {% for codice, massimale in rules.MASSIMALI_GIORNALIERI.items() %}
+    {% for codice, massimale in rules.MASSIMALI_2026["giornalieri"].items() %}
+    <tr>
+      <td>{{ rules.CATEGORIE[codice] }}</td>
+      {% if codice == "lavoro_agile" %}
+      <td class="num">{{ "%.2f"|format(massimale) }} € / giorno (cap {{ rules.CAP_GIORNATE_AGILI_MESE }} gg/mese)</td>
+      {% else %}
+      <td class="num">{{ "%.2f"|format(massimale) }} € / giorno</td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+    <tr>
+      <td>{{ rules.CATEGORIE["chilometrico"] }}</td>
+      <td class="num">{{ "%.2f"|format(rules.MASSIMALI_2026["km"]) }} € / km</td>
+    </tr>
+    <tr>
+      <td>{{ rules.CATEGORIE["alloggio"] }}</td>
+      <td class="num">{{ "%.2f"|format(rules.MASSIMALI_2026["notte"]) }} € / notte</td>
+    </tr>
+    <tr class="riga-evidenziata">
+      <td><strong>Plafond mensile complessivo per dipendente</strong></td>
+      <td class="num"><strong>{{ "%.2f"|format(rules.MASSIMALI_2026["plafond"]) }} € / mese</strong></td>
+    </tr>
+  </tbody>
+</table>
+
+<section class="scheda">
+  <h3>Riduzione progressiva trasferte estere (oltre 5 giorni)</h3>
+  <p>Per le trasferte estere con data di sostenimento dal 01/01/2026 e durata superiore a 5 giorni si applicano le seguenti fasce:</p>
+  {% set ns = namespace(cumulo=0) %}
+  <ul>
+    {% for cap, tariffa in rules.FASCE_ESTERO_2026 %}
+    {% if cap is none %}
+    <li>Oltre il {{ ns.cumulo }}° giorno: {{ "%.2f"|format(tariffa) }} € / giorno (riduzione 20%)</li>
+    {% elif loop.first %}
+    <li>Fino a {{ cap }} giorni: {{ "%.2f"|format(tariffa) }} € / giorno (tariffa piena)</li>
+    {% set ns.cumulo = cap %}
+    {% else %}
+    <li>Dal {{ ns.cumulo + 1 }}° al {{ ns.cumulo + cap }}° giorno: {{ "%.2f"|format(tariffa) }} € / giorno (riduzione 10%)</li>
+    {% set ns.cumulo = ns.cumulo + cap %}
+    {% endif %}
+    {% endfor %}
+  </ul>
+
+  <h3>Incompatibilità lavoro agile / trasferta</h3>
+  <p>Non è possibile richiedere il rimborso per lavoro agile e una trasferta nelle stesse giornate. Le richieste in sovrapposizione vengono respinte.</p>
+</section>
+
+<h2>Regime fino al 31/12/2025 — Circolare MEF n. 41/2024 (previgente)</h2>
+<table class="tabella">
+  <thead>
+    <tr>
+      <th>Categoria</th>
+      <th class="num">Massimale di esenzione</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for codice, massimale in rules.MASSIMALI_2025["giornalieri"].items() %}
     <tr>
       <td>{{ rules.CATEGORIE[codice] }}</td>
       <td class="num">{{ "%.2f"|format(massimale) }} € / giorno</td>
@@ -20,21 +77,26 @@
     {% endfor %}
     <tr>
       <td>{{ rules.CATEGORIE["chilometrico"] }}</td>
-      <td class="num">{{ "%.2f"|format(rules.MASSIMALE_KM) }} € / km</td>
+      <td class="num">{{ "%.2f"|format(rules.MASSIMALI_2025["km"]) }} € / km</td>
     </tr>
     <tr>
       <td>{{ rules.CATEGORIE["alloggio"] }}</td>
-      <td class="num">{{ "%.2f"|format(rules.MASSIMALE_NOTTE) }} € / notte</td>
+      <td class="num">{{ "%.2f"|format(rules.MASSIMALI_2025["notte"]) }} € / notte</td>
     </tr>
     <tr class="riga-evidenziata">
       <td><strong>Plafond mensile complessivo per dipendente</strong></td>
-      <td class="num"><strong>{{ "%.2f"|format(rules.PLAFOND_MENSILE) }} € / mese</strong></td>
+      <td class="num"><strong>{{ "%.2f"|format(rules.MASSIMALI_2025["plafond"]) }} € / mese</strong></td>
     </tr>
   </tbody>
 </table>
 
 <section class="scheda">
   <h2>Come avviene il calcolo</h2>
+  <p>Il regime applicato dipende dalla <strong>data di sostenimento</strong> della spesa:</p>
+  <ul>
+    <li>Fino al 31/12/2025: si applicano i massimali e il plafond della Circolare MEF n. 41/2024.</li>
+    <li>Dal 01/01/2026: si applicano i massimali e il plafond della Circolare MEF n. 18/2026.</li>
+  </ul>
   <ol>
     <li>Si determina il massimale applicabile alla richiesta (massimale unitario × quantità).</li>
     <li>La quota esente teorica è il minore tra l'importo richiesto e il massimale applicabile.</li>
