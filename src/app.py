@@ -43,7 +43,12 @@ def _registra(form):
         gia_riconosciuta = storage.esente_riconosciuta_nel_mese(
             richieste, richiesta["dipendente"], storage.mese(richiesta)
         )
-        esente, imponibile, dettaglio = calculator.calcola(richiesta, gia_riconosciuta)
+        giornate_agili = storage.giornate_agili_nel_mese(
+            richieste, richiesta["dipendente"], storage.mese(richiesta)
+        )
+        esente, imponibile, dettaglio = calculator.calcola(
+            richiesta, gia_riconosciuta, giornate_agili_gia=giornate_agili
+        )
         richiesta.update(
             stato="valida",
             motivazione="",

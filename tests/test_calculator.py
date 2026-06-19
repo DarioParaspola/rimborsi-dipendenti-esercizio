@@ -123,6 +123,48 @@ class TestCalcola2026:
         assert dettaglio["capienza_plafond"] == 10.00
 
 
+# ---------------------------------------------------------------------------
+# Step 6 – categoria lavoro_agile / home office
+# Questi test sono ROSSI finché:
+#   - rules.py non include "lavoro_agile" in CATEGORIE e CATEGORIE_A_GIORNATE
+#   - calculator.massimale_teorico non accetta giornate_agili_gia=
+#   - calculator.calcola non accetta giornate_agili_gia=
+# ---------------------------------------------------------------------------
+
+
+class TestLavoroAgile:
+    """Casi Sez. 6.4 e Sez. 3 della Circolare MEF 18/2026 – lavoro agile."""
+
+    def test_massimale_15_giorni_senza_precedenti_e_42(self):
+        """Caso 6.4 – min(15, 12-0=12)=12 × 3,50 = 42,00."""
+        r = richiesta(categoria="lavoro_agile", data="2026-03-10", giorni=15)
+        assert calculator.massimale_teorico(r, giornate_agili_gia=0) == 42.00
+
+    def test_massimale_6_giorni_con_8_precedenti_e_14(self):
+        """Sez. 3 – min(6, 12-8=4)=4 × 3,50 = 14,00."""
+        r = richiesta(categoria="lavoro_agile", data="2026-03-10", giorni=6)
+        assert calculator.massimale_teorico(r, giornate_agili_gia=8) == 14.00
+
+    def test_massimale_cap_esaurito_e_zero(self):
+        """Cap 12 già consumato: massimale = 0,00."""
+        r = richiesta(categoria="lavoro_agile", data="2026-03-10", giorni=3)
+        assert calculator.massimale_teorico(r, giornate_agili_gia=12) == 0.00
+
+    def test_caso_6_4_calcola_esente_42_imponibile_10_50(self):
+        """Caso 6.4: 15 g, importo 52,50, 0 precedenti → esente 42,00, imponibile 10,50."""
+        r = richiesta(categoria="lavoro_agile", data="2026-03-10", giorni=15, importo=52.50)
+        esente, imponibile, _ = calculator.calcola(r, esente_gia_riconosciuta=0.0, giornate_agili_gia=0)
+        assert esente == 42.00
+        assert imponibile == 10.50
+
+    def test_sezione_3_calcola_esente_14_imponibile_7(self):
+        """Sez. 3: 6 g, importo 21,00, 8 precedenti → esente 14,00, imponibile 7,00."""
+        r = richiesta(categoria="lavoro_agile", data="2026-03-10", giorni=6, importo=21.00)
+        esente, imponibile, _ = calculator.calcola(r, esente_gia_riconosciuta=0.0, giornate_agili_gia=8)
+        assert esente == 14.00
+        assert imponibile == 7.00
+
+
 class TestRegimeTransitorio2025:
     """Caso 6.6 – pasto con data 2025: deve usare i parametri previgenti (41/2024)."""
 

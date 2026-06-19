@@ -19,6 +19,7 @@ MASSIMALI_2026 = {
         "trasferta_italia": 50.00,
         "trasferta_estero": 85.00,
         "pasto": 10.00,
+        "lavoro_agile": 3.50,
     },
     "km": 0.45,
     "notte": 170.00,
@@ -53,8 +54,12 @@ CATEGORIE = {
     "pasto": "Rimborso pasto",
     "chilometrico": "Rimborso chilometrico",
     "alloggio": "Rimborso alloggio",
+    "lavoro_agile": "Lavoro agile (home office)",
 }
 
-CATEGORIE_A_GIORNATE = ("trasferta_italia", "trasferta_estero", "pasto")
+CATEGORIE_A_GIORNATE = ("trasferta_italia", "trasferta_estero", "pasto", "lavoro_agile")
+
+# Numero massimo di giornate di lavoro agile rimborsabili nel mese (Sez. 7 Circolare MEF 18/2026).
+CAP_GIORNATE_AGILI_MESE = 12
 
 RIFERIMENTO_NORMATIVO = "Circolare MEF n. 41/2024"

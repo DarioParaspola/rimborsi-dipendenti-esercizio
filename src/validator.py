@@ -29,6 +29,9 @@ def valida(richiesta, oggi=None):
     if data_sostenimento > oggi:
         return False, "data di sostenimento futura"
 
+    if categoria == "lavoro_agile" and richiesta.get("data") < rules.SOGLIA_REGIME_2026:
+        return False, "categoria non riconosciuta"
+
     if categoria in rules.CATEGORIE_A_GIORNATE:
         giorni = richiesta.get("giorni")
         if not giorni or giorni <= 0:

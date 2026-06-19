@@ -169,3 +169,76 @@ def test_data_presentazione_registrata(client):
     nuova_richiesta_pasto(client)  # data="2025-10-06", passata
     richieste = storage.carica()
     assert richieste[0]["data_presentazione"] == date.today().isoformat()
+
+
+# ---------------------------------------------------------------------------
+# Step 6 – categoria lavoro_agile / home office (Circolare MEF 18/2026)
+# Questi test sono ROSSI finché:
+#   - "lavoro_agile" non è in rules.CATEGORIE
+#   - calculator.calcola non accetta giornate_agili_gia=
+#   - _registra() non propaga giornate_agili_gia a calculator.calcola
+#   - storage.giornate_agili_nel_mese() non è chiamata da _registra()
+# ---------------------------------------------------------------------------
+
+
+def test_lavoro_agile_2026_registrata(client):
+    """Caso 6.4: lavoro_agile 2026-03-10, 15 gg, 52,50 → esente 42,00, imponibile 10,50."""
+    risposta = nuova_richiesta_pasto(
+        client,
+        categoria="lavoro_agile",
+        data="2026-03-10",
+        giorni="15",
+        importo="52.50",
+    )
+    assert "registrata" in risposta.get_data(as_text=True)
+
+    richieste = storage.carica()
+    assert richieste[0]["stato"] == "valida"
+    assert richieste[0]["quota_esente"] == 42.00
+    assert richieste[0]["quota_imponibile"] == 10.50
+
+
+def test_lavoro_agile_2025_respinta_categoria_non_riconosciuta(client):
+    """lavoro_agile con data 2025 → respinta con motivazione 'categoria non riconosciuta'."""
+    risposta = nuova_richiesta_pasto(
+        client,
+        categoria="lavoro_agile",
+        data="2025-12-10",
+        giorni="5",
+        importo="17.50",
+    )
+    testo = risposta.get_data(as_text=True)
+    assert "respinta" in testo
+    assert "categoria non riconosciuta" in testo
+
+    richieste = storage.carica()
+    assert richieste[0]["stato"] == "respinta"
+    assert richieste[0]["quota_esente"] == 0.0
+
+
+def test_cap_12_giornate_condiviso_nel_mese(client):
+    """Due richieste lavoro_agile nello stesso mese: il cap 12 è condiviso.
+
+    Prima: 8 gg, importo 28,00 → esente 28,00 (8 × 3,50 = 28,00).
+    Seconda: 6 gg, importo 21,00 → cap residuo 12-8=4 → massimale 14,00 →
+    esente 14,00, imponibile 7,00.
+    """
+    nuova_richiesta_pasto(
+        client,
+        categoria="lavoro_agile",
+        data="2026-03-10",
+        giorni="8",
+        importo="28.00",
+    )
+    nuova_richiesta_pasto(
+        client,
+        categoria="lavoro_agile",
+        data="2026-03-15",
+        giorni="6",
+        importo="21.00",
+    )
+    richieste = storage.carica()
+    assert richieste[0]["quota_esente"] == 28.00
+    assert richieste[0]["quota_imponibile"] == 0.00
+    assert richieste[1]["quota_esente"] == 14.00
+    assert richieste[1]["quota_imponibile"] == 7.00
