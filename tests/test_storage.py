@@ -102,3 +102,56 @@ def test_zero_se_nessuna_richiesta_agile():
     ]
     risultato = storage.giornate_agili_nel_mese(richieste, "Mario Bianchi", "2026-03")
     assert risultato == 0
+
+
+# ---------------------------------------------------------------------------
+# Step 8 – giornate_coperte
+# ---------------------------------------------------------------------------
+
+
+def test_giornate_coperte_trasferta_intervallo():
+    """Trasferta_italia di 5 giorni → insieme delle 5 date consecutive."""
+    richiesta = {"categoria": "trasferta_italia", "data": "2026-03-02", "giorni": 5}
+    risultato = storage.giornate_coperte(richiesta)
+    assert risultato == {"2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06"}
+
+
+def test_giornate_coperte_lavoro_agile():
+    """Lavoro_agile di 3 giorni → insieme delle 3 date consecutive dalla data di inizio."""
+    richiesta = {"categoria": "lavoro_agile", "data": "2026-03-06", "giorni": 3}
+    risultato = storage.giornate_coperte(richiesta)
+    assert risultato == {"2026-03-06", "2026-03-07", "2026-03-08"}
+
+
+def test_giornate_coperte_singolo_giorno():
+    """Trasferta con giorni=1 → insieme con la sola data di inizio."""
+    richiesta = {"categoria": "trasferta_italia", "data": "2026-03-02", "giorni": 1}
+    risultato = storage.giornate_coperte(richiesta)
+    assert risultato == {"2026-03-02"}
+
+
+def test_giornate_coperte_attraverso_fine_mese():
+    """Trasferta che attraversa fine febbraio 2026 (anno non bisestile) → date corrette."""
+    richiesta = {"categoria": "trasferta_italia", "data": "2026-02-27", "giorni": 3}
+    risultato = storage.giornate_coperte(richiesta)
+    assert risultato == {"2026-02-27", "2026-02-28", "2026-03-01"}
+
+
+def test_giornate_coperte_categoria_non_a_giornate():
+    """Alloggio (categoria non a giornate) → insieme con la sola data."""
+    richiesta = {"categoria": "alloggio", "data": "2026-03-10", "notti": 3}
+    risultato = storage.giornate_coperte(richiesta)
+    assert risultato == {"2026-03-10"}
+
+
+def test_giornate_coperte_overlap_caso_6_5():
+    """L'intersezione tra trasferta_italia 02-06/03 e lavoro_agile 06-08/03 è {"2026-03-06"}.
+
+    Preludio al Caso 6.5: la sovrapposizione del 6 marzo è la giornata che
+    rende le due richieste incompatibili.
+    """
+    trasferta = {"categoria": "trasferta_italia", "data": "2026-03-02", "giorni": 5}
+    agile = {"categoria": "lavoro_agile", "data": "2026-03-06", "giorni": 3}
+    giorni_trasferta = storage.giornate_coperte(trasferta)
+    giorni_agile = storage.giornate_coperte(agile)
+    assert giorni_trasferta & giorni_agile == {"2026-03-06"}
