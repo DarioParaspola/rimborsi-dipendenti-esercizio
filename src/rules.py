@@ -28,6 +28,18 @@ MASSIMALI_2026 = {
 
 SOGLIA_REGIME_2026 = "2026-01-01"
 
+# Riduzione progressiva delle trasferte estere oltre i 5 giorni (Sez. 4 Circolare MEF 18/2026).
+# Ogni scaglione: (giorni_della_fascia, tariffa_giornaliera).
+#   - fino a 5 giorni: tariffa piena 85,00 €/g
+#   - dal 6º al 10º giorno: ridotta del 10% -> 76,50 €/g
+#   - oltre il 10º giorno: ridotta del 20% -> 68,00 €/g (fascia illimitata)
+_TARIFFA_ESTERO_2026 = MASSIMALI_2026["giornalieri"]["trasferta_estero"]
+FASCE_ESTERO_2026 = (
+    (5, round(_TARIFFA_ESTERO_2026, 2)),
+    (5, round(_TARIFFA_ESTERO_2026 * 0.90, 2)),
+    (None, round(_TARIFFA_ESTERO_2026 * 0.80, 2)),
+)
+
 
 def parametri_per_data(data):
     """Restituisce il set di massimali vigente alla data di sostenimento.

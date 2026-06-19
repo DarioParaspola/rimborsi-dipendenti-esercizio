@@ -188,3 +188,96 @@ class TestRegimeTransitorio2025:
         assert dettaglio["capienza_plafond"] == 10.00
         assert esente == 10.00
         assert imponibile == 20.00
+
+
+# ---------------------------------------------------------------------------
+# Step 7 – riduzione progressiva trasferte estere oltre 5 giorni (Sez. 4 Circolare MEF 18/2026)
+# Formula per trasferta_estero con data >= 2026-01-01 e durata G giorni:
+#   G1 = min(G, 5)           → tariffa piena 85,00 €/g
+#   G2 = min(max(G-5, 0), 5) → tariffa ridotta 10%: 76,50 €/g
+#   G3 = max(G-10, 0)        → tariffa ridotta 20%: 68,00 €/g
+#   massimale_teorico = G1×85,00 + G2×76,50 + G3×68,00
+# La riduzione NON si applica per data <= 2025 (lineare 77,47/g) né per trasferta_italia.
+# I test 1, 6 e 7 sono oracoli di non-regressione (atteso == comportamento corrente).
+# I test 2, 3, 4 e 5 sono ROSSI finché massimale_teorico non implementa la riduzione.
+# ---------------------------------------------------------------------------
+
+
+class TestRiduzioneEstero:
+    """Sez. 4 Circolare MEF 18/2026 – riduzione progressiva trasferte estere 2026."""
+
+    def test_caso_6_3_cinque_giorni_nessuna_riduzione(self):
+        """Caso 6.3 – 5 g esatti: G1=5, G2=0, G3=0 → 5×85,00 = 425,00.
+
+        Oracolo di non-regressione: 5 giorni non attraversano la soglia di riduzione,
+        quindi il risultato atteso coincide con quello della formula lineare corrente.
+        """
+        r = richiesta(categoria="trasferta_estero", data="2026-03-10", giorni=5)
+        assert calculator.massimale_teorico(r) == 425.00
+
+    def test_caso_6_2_sei_giorni_primo_giorno_ridotto(self):
+        """Caso 6.2 – 6 g: G1=5, G2=1, G3=0 → 5×85,00 + 1×76,50 = 501,50.
+
+        ROSSO ora: il codice lineare produce 6×85,00 = 510,00.
+        """
+        r = richiesta(categoria="trasferta_estero", data="2026-03-10", giorni=6)
+        assert calculator.massimale_teorico(r) == 501.50
+
+    def test_sezione_4_dodici_giorni_riduzione_su_due_fasce(self):
+        """Sez. 4 – 12 g: G1=5, G2=5, G3=2 → 5×85,00 + 5×76,50 + 2×68,00 = 943,50.
+
+        ROSSO ora: il codice lineare produce 12×85,00 = 1020,00.
+        """
+        r = richiesta(categoria="trasferta_estero", data="2026-03-10", giorni=12)
+        assert calculator.massimale_teorico(r) == 943.50
+
+    def test_caso_6_2_calcola_esente_500_imponibile_0(self):
+        """Caso 6.2 – calcola: importo 500,00 ≤ massimale 501,50 → tutto esente.
+
+        ROSSO ora: massimale lineare 510,00 non cambia esente/imponibile in questo caso,
+        ma il massimale nel dettaglio risulterebbe 510,00 anziché 501,50.
+        """
+        r = richiesta(
+            categoria="trasferta_estero",
+            data="2026-03-10",
+            giorni=6,
+            importo=500.00,
+        )
+        esente, imponibile, dettaglio = calculator.calcola(r, esente_gia_riconosciuta=0.0)
+        assert esente == 500.00
+        assert imponibile == 0.00
+        assert dettaglio["massimale_teorico"] == 501.50
+
+    def test_sezione_4_calcola_esente_943_50_imponibile_156_50(self):
+        """Sez. 4 – calcola: importo 1100,00, massimale 943,50 → esente 943,50, imponibile 156,50.
+
+        ROSSO ora: il codice lineare produce massimale 1020,00 → esente 1020,00, imponibile 80,00.
+        """
+        r = richiesta(
+            categoria="trasferta_estero",
+            data="2026-03-10",
+            giorni=12,
+            importo=1100.00,
+        )
+        esente, imponibile, dettaglio = calculator.calcola(r, esente_gia_riconosciuta=0.0)
+        assert esente == 943.50
+        assert imponibile == 156.50
+        assert dettaglio["massimale_teorico"] == 943.50
+
+    def test_caso_6_7_regime_previgente_2025_lineare_77_47(self):
+        """Caso 6.7 – estero con data 2025: tariffa 77,47/g lineare, nessuna riduzione.
+
+        Oracolo di non-regressione: il regime previgente non applica scaglioni.
+        12 × 77,47 = 929,64.
+        """
+        r = richiesta(categoria="trasferta_estero", data="2025-12-10", giorni=12)
+        assert calculator.massimale_teorico(r) == round(77.47 * 12, 2)
+
+    def test_trasferta_nazionale_lunga_nessuna_riduzione(self):
+        """Trasferta_italia 12 g 2026: lineare 50,00/g, nessuna riduzione progressiva.
+
+        Oracolo di non-regressione: la riduzione si applica SOLO a trasferta_estero.
+        12 × 50,00 = 600,00.
+        """
+        r = richiesta(categoria="trasferta_italia", data="2026-03-10", giorni=12)
+        assert calculator.massimale_teorico(r) == 600.00

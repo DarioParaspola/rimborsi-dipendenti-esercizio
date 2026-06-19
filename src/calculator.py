@@ -3,6 +3,24 @@
 from src import rules
 
 
+def _massimale_estero_a_scaglioni(giorni):
+    """Massimale estero 2026 con riduzione progressiva per fasce (Sez. 4 Circolare MEF 18/2026).
+
+    Ripartisce i `giorni` sulle fasce definite in `rules.FASCE_ESTERO_2026`,
+    applicando a ciascuna la tariffa via via ridotta. L'ultima fascia (limite ``None``)
+    assorbe tutti i giorni residui.
+    """
+    residui = giorni
+    totale = 0.0
+    for limite, tariffa in rules.FASCE_ESTERO_2026:
+        if residui <= 0:
+            break
+        nella_fascia = residui if limite is None else min(residui, limite)
+        totale += nella_fascia * tariffa
+        residui -= nella_fascia
+    return round(totale, 2)
+
+
 def massimale_teorico(richiesta, giornate_agili_gia=0):
     """Massimale di esenzione applicabile alla richiesta, in base alla categoria.
 
@@ -18,6 +36,12 @@ def massimale_teorico(richiesta, giornate_agili_gia=0):
             max(rules.CAP_GIORNATE_AGILI_MESE - giornate_agili_gia, 0),
         )
         return round(tariffa * ammesse, 2)
+    if (
+        categoria == "trasferta_estero"
+        and richiesta["data"] >= rules.SOGLIA_REGIME_2026
+        and richiesta["giorni"] > 5
+    ):
+        return _massimale_estero_a_scaglioni(richiesta["giorni"])
     if categoria in rules.CATEGORIE_A_GIORNATE:
         return round(params["giornalieri"][categoria] * richiesta["giorni"], 2)
     if categoria == "chilometrico":
