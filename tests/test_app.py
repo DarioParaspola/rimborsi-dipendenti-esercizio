@@ -96,3 +96,50 @@ def test_normativa_mostra_massimali_vigenti(client):
     assert "46.48" in testo
     assert "77.47" in testo
     assert "1200.00" in testo
+
+
+# ---------------------------------------------------------------------------
+# Step 3 – percentuale plafond nel riepilogo calcolata sul plafond del mese
+# I test sono ROSSI finché la route /riepilogo non chiama
+# parametri_per_data(mese + "-01")["plafond"] invece di rules.PLAFOND_MENSILE.
+# ---------------------------------------------------------------------------
+
+
+def test_riepilogo_percentuale_plafond_2026_usa_plafond_1400(client):
+    """Riga 2026: esente=700, plafond=1400 → percentuale attesa 50%.
+
+    Con il codice attuale (PLAFOND_MENSILE=1200 fisso) la route restituisce
+    58% invece di 50%, rendendo questo test ROSSO.
+    """
+    # alloggio 2026: massimale 170×5=850, importo 700 < 850 → esente=700
+    nuova_richiesta_pasto(
+        client,
+        dipendente="Marco Verdi",
+        data="2026-03-10",
+        categoria="alloggio",
+        notti="5",
+        importo="700.00",
+        giorni="",
+    )
+    testo = client.get("/riepilogo").get_data(as_text=True)
+    assert "50%" in testo
+
+
+def test_riepilogo_percentuale_plafond_2025_usa_plafond_1200(client):
+    """Riga 2025: esente=700, plafond=1200 → percentuale attesa 58%.
+
+    Questo test verifica che la logica per le righe 2025 non regredisca
+    quando Step 3 introduce il plafond per-data: 58% deve restare 58%.
+    """
+    # alloggio 2025: massimale 150×5=750, importo 700 < 750 → esente=700
+    nuova_richiesta_pasto(
+        client,
+        dipendente="Anna Neri",
+        data="2025-03-10",
+        categoria="alloggio",
+        notti="5",
+        importo="700.00",
+        giorni="",
+    )
+    testo = client.get("/riepilogo").get_data(as_text=True)
+    assert "58%" in testo

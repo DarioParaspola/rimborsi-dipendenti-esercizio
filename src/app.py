@@ -110,21 +110,27 @@ def riepilogo():
         gruppo["esente"] = round(gruppo["esente"] + r["quota_esente"], 2)
         gruppo["imponibile"] = round(gruppo["imponibile"] + r["quota_imponibile"], 2)
         gruppo["richieste"] += 1
-    righe = [
-        {
+    righe = []
+    for (mese, dipendente), dati in sorted(gruppi.items(), reverse=True):
+        plafond_mese = rules.parametri_per_data(mese + "-01")["plafond"]
+        righe.append({
             "mese": mese,
             "dipendente": dipendente,
             "esente": dati["esente"],
             "imponibile": dati["imponibile"],
             "richieste": dati["richieste"],
+            "plafond": plafond_mese,
             "percentuale_plafond": min(
-                round(dati["esente"] / rules.PLAFOND_MENSILE * 100), 100
+                round(dati["esente"] / plafond_mese * 100), 100
             ),
-        }
-        for (mese, dipendente), dati in sorted(gruppi.items(), reverse=True)
-    ]
+        })
+    plafond_2025 = rules.parametri_per_data("2025-01-01")["plafond"]
+    plafond_2026 = rules.parametri_per_data("2026-01-01")["plafond"]
     return render_template(
-        "riepilogo.html", righe=righe, plafond=rules.PLAFOND_MENSILE
+        "riepilogo.html",
+        righe=righe,
+        plafond_2025=plafond_2025,
+        plafond_2026=plafond_2026,
     )
 
 
