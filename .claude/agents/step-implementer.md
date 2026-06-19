@@ -32,4 +32,4 @@ Implementi **un solo step atomico** dell'adeguamento alla Circolare MEF 18/2026.
 
 ## Output finale
 
-Riepilogo conciso: file toccati, cosa fa lo step, esito `pytest`, e un messaggio di commit conventional in italiano (imperativo) pronto all'uso. **Non committare** se non esplicitamente richiesto.
+Riepilogo conciso: file toccati, cosa fa lo step, esito `pytest`, e un messaggio di commit Conventional Commits **in inglese** (imperativo) pronto all'uso — il testo del commit è sempre in inglese anche se il dominio del codice è italiano. **Non committare** se non esplicitamente richiesto.

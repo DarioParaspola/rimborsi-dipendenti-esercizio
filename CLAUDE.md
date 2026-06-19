@@ -81,7 +81,7 @@ Three layers mirror the architecture: `test_calculator.py`, `test_validator.py`,
 - **Commit only when the user asks.** Don't commit or push as a side effect of making changes.
 - If on `main`, create a branch before committing.
 - **One logical change per commit.** The 18/2026 adequacy work is explicitly designed as atomic steps (`docs/raw/spec_circolare_18_2026.md`); each step is its own commit, with `pytest` green before committing.
-- Commit messages in Italian, imperative mood, matching the existing history (e.g. `Configura pytest: aggiungi la radice del progetto al pythonpath`).
+- **Commit messages and their descriptions MUST be in English** (Conventional Commits, imperative mood) — e.g. `feat(calculator): select caps and plafond by request date`. This holds even though the codebase domain language is Italian; only the commit text is English.
 - End commit messages with the required co-author trailer:
   `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`
 - Never commit `data/richieste.json` noise or local editor files (`.vscode/`).
