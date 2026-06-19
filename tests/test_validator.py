@@ -1,3 +1,5 @@
+from datetime import date
+
 from src import validator
 
 
@@ -101,3 +103,75 @@ def test_alloggio_valido():
     assert validator.valida(
         richiesta(categoria="alloggio", notti=3, giorni=None)
     ) == (True, "")
+
+
+# ---------------------------------------------------------------------------
+# Step 4 – data di sostenimento non futura
+# Questi test sono ROSSI finché valida() non accetta il parametro oggi=
+# ---------------------------------------------------------------------------
+
+
+def test_data_futura_respinta():
+    """Data successiva a oggi → respinta con motivazione esatta."""
+    ok, motivazione = validator.valida(richiesta(data="2026-06-20"), oggi=date(2026, 6, 19))
+    assert not ok
+    assert motivazione == "data di sostenimento futura"
+
+
+def test_data_odierna_valida():
+    """Data uguale a oggi → valida (il giorno stesso è ammesso)."""
+    ok, motivazione = validator.valida(richiesta(data="2026-06-19"), oggi=date(2026, 6, 19))
+    assert ok
+    assert motivazione == ""
+
+
+def test_data_passata_valida():
+    """Data nel passato → valida."""
+    ok, motivazione = validator.valida(richiesta(data="2026-06-01"), oggi=date(2026, 6, 19))
+    assert ok
+    assert motivazione == ""
+
+
+def test_data_malformata_resta_data_non_valida():
+    """Data malformata: il controllo formato precede quello data-futura."""
+    ok, motivazione = validator.valida(richiesta(data="20/06/2026"), oggi=date(2026, 6, 19))
+    assert not ok
+    assert motivazione == "data mancante o non valida"
+
+
+# ---------------------------------------------------------------------------
+# Step 6 – categoria lavoro_agile / home office (Sez. 7 Circolare MEF 18/2026)
+# Questi test sono ROSSI finché:
+#   - "lavoro_agile" non è in rules.CATEGORIE
+#   - valida() non rifiuta lavoro_agile con data < 2026-01-01
+# ---------------------------------------------------------------------------
+
+
+def test_lavoro_agile_2026_valido():
+    """lavoro_agile con data 2026 e giorni > 0 → valida."""
+    ok, motivazione = validator.valida(
+        richiesta(categoria="lavoro_agile", data="2026-03-10", giorni=5),
+        oggi=date(2026, 6, 19),
+    )
+    assert ok
+    assert motivazione == ""
+
+
+def test_lavoro_agile_2025_respinta_categoria_non_riconosciuta():
+    """lavoro_agile con data 2025 non è ammessa (Sez. 7): categoria non riconosciuta."""
+    ok, motivazione = validator.valida(
+        richiesta(categoria="lavoro_agile", data="2025-12-10", giorni=5),
+        oggi=date(2026, 6, 19),
+    )
+    assert not ok
+    assert motivazione == "categoria non riconosciuta"
+
+
+def test_lavoro_agile_giorni_zero_non_valido():
+    """lavoro_agile con giorni=0 → numero di giornate non valido."""
+    ok, motivazione = validator.valida(
+        richiesta(categoria="lavoro_agile", data="2026-03-10", giorni=0),
+        oggi=date(2026, 6, 19),
+    )
+    assert not ok
+    assert motivazione == "numero di giornate non valido"

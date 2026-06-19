@@ -1,7 +1,10 @@
 """Persistenza delle richieste su file JSON."""
 
 import json
+from datetime import date, timedelta
 from pathlib import Path
+
+from src import rules
 
 PERCORSO_DATI = Path(__file__).resolve().parent.parent / "data" / "richieste.json"
 
@@ -38,3 +41,29 @@ def esente_riconosciuta_nel_mese(richieste, dipendente, mese_riferimento):
         and mese(r) == mese_riferimento
     )
     return round(totale, 2)
+
+
+def giornate_coperte(richiesta):
+    """Insieme delle date ISO coperte da una richiesta.
+
+    Per le categorie a giornate restituisce l'intervallo continuo di
+    ``giorni`` date a partire da ``data``; per tutte le altre categorie
+    restituisce un insieme con la sola data della richiesta.
+    """
+    data_inizio = date.fromisoformat(richiesta["data"])
+    if richiesta["categoria"] in rules.CATEGORIE_A_GIORNATE:
+        giorni = richiesta["giorni"]
+        return {(data_inizio + timedelta(days=i)).isoformat() for i in range(giorni)}
+    return {richiesta["data"]}
+
+
+def giornate_agili_nel_mese(richieste, dipendente, mese_riferimento):
+    """Somma dei giorni delle richieste valide di lavoro_agile del dipendente nel mese."""
+    return sum(
+        r["giorni"]
+        for r in richieste
+        if r["dipendente"] == dipendente
+        and r["stato"] == "valida"
+        and r["categoria"] == "lavoro_agile"
+        and mese(r) == mese_riferimento
+    )

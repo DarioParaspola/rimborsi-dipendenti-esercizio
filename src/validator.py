@@ -5,8 +5,11 @@ from datetime import date
 from src import rules
 
 
-def valida(richiesta):
+def valida(richiesta, oggi=None):
     """Restituisce (True, "") se la richiesta è valida, altrimenti (False, motivazione)."""
+    if oggi is None:
+        oggi = date.today()
+
     if not richiesta.get("dipendente"):
         return False, "dipendente mancante"
 
@@ -19,9 +22,15 @@ def valida(richiesta):
         return False, "importo non positivo"
 
     try:
-        date.fromisoformat(richiesta.get("data") or "")
+        data_sostenimento = date.fromisoformat(richiesta.get("data") or "")
     except ValueError:
         return False, "data mancante o non valida"
+
+    if data_sostenimento > oggi:
+        return False, "data di sostenimento futura"
+
+    if categoria == "lavoro_agile" and richiesta.get("data") < rules.SOGLIA_REGIME_2026:
+        return False, "categoria non riconosciuta"
 
     if categoria in rules.CATEGORIE_A_GIORNATE:
         giorni = richiesta.get("giorni")

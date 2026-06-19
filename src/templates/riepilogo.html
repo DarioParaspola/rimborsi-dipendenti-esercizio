@@ -2,7 +2,7 @@
 {% block titolo %}Riepilogo mensile{% endblock %}
 {% block contenuto %}
 <h1>Riepilogo mensile per dipendente</h1>
-<p class="nota">Plafond mensile di esenzione: {{ "%.2f"|format(plafond) }} € per dipendente.</p>
+<p class="nota">Plafond mensile di esenzione per dipendente: fino al 31/12/2025 = {{ "%.2f"|format(plafond_2025) }} €; dal 01/01/2026 = {{ "%.2f"|format(plafond_2026) }} € (Circolare MEF 18/2026).</p>
 
 <table class="tabella">
   <thead>
@@ -12,6 +12,7 @@
       <th class="num">Richieste valide</th>
       <th class="num">Totale esente</th>
       <th class="num">Totale imponibile</th>
+      <th class="num">Plafond</th>
       <th>Utilizzo plafond</th>
     </tr>
   </thead>
@@ -23,6 +24,7 @@
       <td class="num">{{ riga.richieste }}</td>
       <td class="num">{{ "%.2f"|format(riga.esente) }} €</td>
       <td class="num">{{ "%.2f"|format(riga.imponibile) }} €</td>
+      <td class="num">{{ "%.2f"|format(riga.plafond) }} €</td>
       <td>
         <div class="barra-plafond">
           <div class="barra-plafond-riempimento {% if riga.percentuale_plafond >= 100 %}piena{% endif %}"
@@ -32,7 +34,7 @@
       </td>
     </tr>
     {% else %}
-    <tr><td colspan="6">Nessuna richiesta registrata.</td></tr>
+    <tr><td colspan="7">Nessuna richiesta registrata.</td></tr>
     {% endfor %}
   </tbody>
 </table>
