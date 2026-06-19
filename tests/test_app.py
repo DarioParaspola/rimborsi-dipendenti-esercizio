@@ -1,4 +1,5 @@
 import pytest
+from datetime import date
 
 from src import storage
 from src.app import app
@@ -143,3 +144,28 @@ def test_riepilogo_percentuale_plafond_2025_usa_plafond_1200(client):
     )
     testo = client.get("/riepilogo").get_data(as_text=True)
     assert "58%" in testo
+
+
+# ---------------------------------------------------------------------------
+# Step 4 – data di sostenimento non futura + campo data_presentazione
+# Questi test sono ROSSI finché _registra() non implementa i controlli.
+# ---------------------------------------------------------------------------
+
+
+def test_richiesta_data_futura_respinta(client):
+    """Richiesta con data futura: stato respinta, motivazione esatta, esente=0."""
+    risposta = nuova_richiesta_pasto(client, data="2099-01-01")
+    testo = risposta.get_data(as_text=True)
+    assert "respinta" in testo
+    assert "data di sostenimento futura" in testo
+
+    richieste = storage.carica()
+    assert richieste[0]["stato"] == "respinta"
+    assert richieste[0]["quota_esente"] == 0.0
+
+
+def test_data_presentazione_registrata(client):
+    """Richiesta valida: il record salvato contiene data_presentazione = oggi."""
+    nuova_richiesta_pasto(client)  # data="2025-10-06", passata
+    richieste = storage.carica()
+    assert richieste[0]["data_presentazione"] == date.today().isoformat()

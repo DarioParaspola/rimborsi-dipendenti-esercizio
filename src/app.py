@@ -1,5 +1,7 @@
 """Webapp Flask per la gestione dei rimborsi spese dei dipendenti."""
 
+from datetime import date
+
 from flask import Flask, redirect, render_template, request, url_for
 
 from src import calculator, rules, storage, validator
@@ -24,6 +26,7 @@ def _intero(valore):
 def _registra(form):
     """Valida, calcola e registra una nuova richiesta. Restituisce la richiesta salvata."""
     richieste = storage.carica()
+    oggi = date.today()
     richiesta = {
         "id": storage.prossimo_id(richieste),
         "dipendente": (form.get("dipendente") or "").strip(),
@@ -33,8 +36,9 @@ def _registra(form):
         "giorni": _intero(form.get("giorni")),
         "km": _numero(form.get("km")),
         "notti": _intero(form.get("notti")),
+        "data_presentazione": oggi.isoformat(),
     }
-    ok, motivazione = validator.valida(richiesta)
+    ok, motivazione = validator.valida(richiesta, oggi=oggi)
     if ok:
         gia_riconosciuta = storage.esente_riconosciuta_nel_mese(
             richieste, richiesta["dipendente"], storage.mese(richiesta)
