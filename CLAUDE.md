@@ -1,0 +1,106 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+Internal HR tool for managing employee expense-reimbursement requests (`rimborsi spese`). For each request the app computes the IRPEF tax-**exempt** portion (`quota esente`) and the **taxable** portion (`quota imponibile`) according to current Italian tax law, validates the request, and tracks each employee's monthly exemption ceiling (`plafond`).
+
+The UI and the entire domain vocabulary are in Italian. Keep new identifiers, templates, and messages in Italian to match.
+
+## Commands
+
+```bash
+# Setup
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# Run the web app (http://127.0.0.1:5000)
+flask --app src.app run
+
+# All tests
+pytest
+
+# Single test file / single test
+pytest tests/test_calculator.py
+pytest tests/test_app.py::test_plafond_mensile_condiviso_tra_richieste
+```
+
+`pyproject.toml` sets `pythonpath = ["."]` so `from src import ...` resolves in tests without installation. There is no linter or build step configured.
+
+## Architecture
+
+Flask app, no database, no external services. State lives in `data/richieste.json`, rewritten in full on every save.
+
+The design deliberately separates **pure domain logic** from **I/O and web glue**. When changing behavior, find the right layer:
+
+- `src/rules.py` — all statutory parameters as module constants (daily maximums, per-km/per-night rates, monthly plafond, category map). Single source of truth for the numbers; change the law here, nowhere else.
+- `src/calculator.py` — pure functions computing `(quota_esente, quota_imponibile, dettaglio)`. No I/O. The core formula applies **two ceilings**: the per-request category maximum (`massimale_teorico`) and the per-employee monthly `PLAFOND_MENSILE`. Anything above either ceiling spills into the taxable portion.
+- `src/validator.py` — pure request validation; returns `(ok, motivazione)`. Required quantity field depends on category (`giorni` / `km` / `notti`).
+- `src/storage.py` — JSON load/save plus monthly aggregation helpers. `esente_riconosciuta_nel_mese()` sums already-granted exemptions for an employee in a month and feeds the plafond logic in the calculator.
+- `src/app.py` — Flask routes and the `_registra()` orchestrator that wires validate → look up prior monthly exemption → calculate → persist. Rejected requests are still stored, with `stato="respinta"` and zeroed amounts.
+
+### Calculation contract (the heart of the app)
+
+```text
+massimale_teorico = category_rate × quantity          # giorni | km | notti
+esente_teorica    = min(importo, massimale_teorico)
+capienza          = max(PLAFOND_MENSILE - esente_già_riconosciuta, 0)
+quota_esente      = min(esente_teorica, capienza)
+quota_imponibile  = importo - quota_esente
+```
+
+The monthly plafond is **shared across all of an employee's requests in the same month** — order of entry matters, because earlier requests consume capacity. See `test_plafond_mensile_condiviso_tra_richieste` for the canonical example.
+
+Categories split into `CATEGORIE_A_GIORNATE` (day-based: `trasferta_italia`, `trasferta_estero`, `pasto`) versus `chilometrico` (km) and `alloggio` (nights). Adding a category means touching `rules.py` (rate + `CATEGORIE`), and the branch logic in `calculator.massimale_teorico` and `validator.valida`.
+
+### Routes
+
+- `/` → redirect to `/richieste`
+- `/nuova` (GET/POST) — new request form + result
+- `/richieste` — list, filterable by employee and month
+- `/riepilogo` — monthly exempt/taxable totals per (month, employee) with plafond %
+- `/normativa` — displays the active statutory maximums
+
+## Tests
+
+Three layers mirror the architecture: `test_calculator.py`, `test_validator.py`, `test_app.py` (route-level via Flask test client). The `client` fixture monkeypatches `storage.PERCORSO_DATI` to a `tmp_path`, so tests never touch the real `data/richieste.json`.
+
+## Code style
+
+- Python 3.10+, standard library only beyond Flask; no linter or formatter is configured, so match the surrounding style rather than reformatting.
+- 4-space indentation, double-quoted strings, f-strings for interpolation.
+- **Domain vocabulary is Italian**: function, variable, route, and template names follow the business language (`valida`, `calcola`, `massimale_teorico`, `quota_esente`). New names must stay Italian and `snake_case`.
+- Every module and public function has a short Italian docstring (see existing files) — keep this convention.
+- Pure functions return plain tuples/dicts (`(ok, motivazione)`, `(esente, imponibile, dettaglio)`); the web layer adapts them. Don't introduce classes or frameworks for logic that fits a function.
+- Imports are absolute from the package root (`from src import rules, storage`), relying on `pythonpath = ["."]`.
+
+## Git workflow
+
+- **Commit only when the user asks.** Don't commit or push as a side effect of making changes.
+- If on `main`, create a branch before committing.
+- **One logical change per commit.** The 18/2026 adequacy work is explicitly designed as atomic steps (`docs/raw/spec_circolare_18_2026.md`); each step is its own commit, with `pytest` green before committing.
+- Commit messages in Italian, imperative mood, matching the existing history (e.g. `Configura pytest: aggiungi la radice del progetto al pythonpath`).
+- End commit messages with the required co-author trailer:
+  `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`
+- Never commit `data/richieste.json` noise or local editor files (`.vscode/`).
+
+## Guardrails
+
+Hard constraints for any change in this repo:
+
+- **Statutory numbers live only in `src/rules.py`.** Never hardcode a maximum, rate, or the plafond elsewhere. Do not change those constants unless the task explicitly asks to update the law, and when you do, keep `RIFERIMENTO_NORMATIVO` consistent with the values.
+- **Keep the pure layers pure.** `calculator.py` and `validator.py` must have no I/O, no Flask, no file or network access — only `rules` and stdlib. Persistence and request parsing belong in `storage.py` / `app.py`.
+- **Money is always rounded to 2 decimals** at the boundary of a computed amount, as the existing code does. Don't accumulate unrounded floats across requests.
+- **A category is defined in three places at once.** Adding/removing one means editing `rules.py` (rate + `CATEGORIE`, and `CATEGORIE_A_GIORNATE` if day-based), `calculator.massimale_teorico`, and `validator.valida` in the same change — otherwise `massimale_teorico` raises `ValueError`.
+- **Never silently drop or overwrite stored data.** `data/richieste.json` is the only persistence; a failed read must not lead to saving an empty list over real data.
+- **Rejected requests are still persisted** with `stato="respinta"` and zeroed amounts — preserve this; do not skip storing invalid input.
+- **Italian domain language** for identifiers, templates, validation messages, and UI text.
+- **Run `pytest` before considering a change done.** The three test layers (calculator/validator/app) are the contract; update them in the same change as behavior, never weaken an assertion to make a test pass.
+- **Don't commit `data/richieste.json` noise** produced by manual testing.
+- **Never read files in `docs/raw/` on your own initiative** — especially the PDFs (source legislation). They are reference material the user opens deliberately. Read a file under `docs/raw/` only when the user explicitly tells you to read that specific file.
+
+## Note
+
+`docs/` contains a newer reference law (Circolare MEF 18/2026), but the code currently implements **Circolare MEF n. 41/2024** (`rules.RIFERIMENTO_NORMATIVO`). Don't assume the constants in `rules.py` reflect the PDF unless explicitly asked to update them.
