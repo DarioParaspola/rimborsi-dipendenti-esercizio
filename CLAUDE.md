@@ -36,24 +36,40 @@ Flask app, no database, no external services. State lives in `data/richieste.jso
 The design deliberately separates **pure domain logic** from **I/O and web glue**. When changing behavior, find the right layer:
 
 - `src/rules.py` — all statutory parameters as module constants (daily maximums, per-km/per-night rates, monthly plafond, category map). Single source of truth for the numbers; change the law here, nowhere else.
-- `src/calculator.py` — pure functions computing `(quota_esente, quota_imponibile, dettaglio)`. No I/O. The core formula applies **two ceilings**: the per-request category maximum (`massimale_teorico`) and the per-employee monthly `PLAFOND_MENSILE`. Anything above either ceiling spills into the taxable portion.
-- `src/validator.py` — pure request validation; returns `(ok, motivazione)`. Required quantity field depends on category (`giorni` / `km` / `notti`).
-- `src/storage.py` — JSON load/save plus monthly aggregation helpers. `esente_riconosciuta_nel_mese()` sums already-granted exemptions for an employee in a month and feeds the plafond logic in the calculator.
-- `src/app.py` — Flask routes and the `_registra()` orchestrator that wires validate → look up prior monthly exemption → calculate → persist. Rejected requests are still stored, with `stato="respinta"` and zeroed amounts.
+- `src/calculator.py` — pure functions computing `(quota_esente, quota_imponibile, dettaglio)`. No I/O. The core formula applies **two ceilings**: the per-request category maximum (`massimale_teorico`) and the per-employee monthly plafond (selected by request date via `rules.parametri_per_data`). Anything above either ceiling spills into the taxable portion.
+- `src/validator.py` — pure request validation; returns `(ok, motivazione)`. Required quantity field depends on category (`giorni` / `km` / `notti`). Also rejects requests with a future `data` (validated against `oggi`).
+- `src/storage.py` — JSON load/save plus monthly aggregation helpers. `esente_riconosciuta_nel_mese()` sums already-granted exemptions for an employee in a month; `giornate_agili_nel_mese()` counts approved `lavoro_agile` days in a month.
+- `src/incompatibilita.py` — pure module. `verifica(richiesta, richieste_esistenti)` checks that a `lavoro_agile` or trasferta request (from 01/01/2026) does not overlap in days with an existing approved request of the incompatible category.
+- `src/app.py` — Flask routes and the `_registra()` orchestrator that wires validate → incompatibilità check → look up prior monthly exemption → calculate → persist. Rejected requests are still stored, with `stato="respinta"` and zeroed amounts.
 
 ### Calculation contract (the heart of the app)
 
+The regime applied depends on the **data di sostenimento** (expense date):
+
+- Up to 31/12/2025: parameters from `MASSIMALI_2025` (Circolare MEF n. 41/2024), plafond 1.200 €/month.
+- From 01/01/2026: parameters from `MASSIMALI_2026` (Circolare MEF n. 18/2026), plafond 1.400 €/month.
+
 ```text
-massimale_teorico = category_rate × quantity          # giorni | km | notti
+params            = rules.parametri_per_data(richiesta["data"])
+massimale_teorico = category_rate(params) × quantity   # giorni | km | notti
+                    # for lavoro_agile: capped at CAP_GIORNATE_AGILI_MESE - giornate_agili_già
+                    # for trasferta_estero (2026, >5 days): FASCE_ESTERO_2026 progressive tiers
 esente_teorica    = min(importo, massimale_teorico)
-capienza          = max(PLAFOND_MENSILE - esente_già_riconosciuta, 0)
+capienza          = max(params["plafond"] - esente_già_riconosciuta, 0)
 quota_esente      = min(esente_teorica, capienza)
 quota_imponibile  = importo - quota_esente
 ```
 
 The monthly plafond is **shared across all of an employee's requests in the same month** — order of entry matters, because earlier requests consume capacity. See `test_plafond_mensile_condiviso_tra_richieste` for the canonical example.
 
-Categories split into `CATEGORIE_A_GIORNATE` (day-based: `trasferta_italia`, `trasferta_estero`, `pasto`) versus `chilometrico` (km) and `alloggio` (nights). Adding a category means touching `rules.py` (rate + `CATEGORIE`), and the branch logic in `calculator.massimale_teorico` and `validator.valida`.
+Categories split into `CATEGORIE_A_GIORNATE` (day-based: `trasferta_italia`, `trasferta_estero`, `pasto`, `lavoro_agile`) versus `chilometrico` (km) and `alloggio` (nights). Adding a category means touching `rules.py` (rate + `CATEGORIE`, and `CATEGORIE_A_GIORNATE` if day-based), `calculator.massimale_teorico`, and `validator.valida` in the same change — otherwise `massimale_teorico` raises `ValueError`.
+
+**Additional rules from Circolare MEF n. 18/2026 (from 01/01/2026):**
+
+- **Lavoro agile (home office)**: new category at 3,50 €/day, capped at `CAP_GIORNATE_AGILI_MESE` = 12 days/month per employee. Only valid for dates ≥ 2026-01-01.
+- **Progressive reduction for foreign travel > 5 days**: tiers defined in `FASCE_ESTERO_2026` (full rate up to day 5, −10% days 6-10, −20% beyond day 10).
+- **Incompatibility lavoro agile / trasferta**: a `lavoro_agile` request and a trasferta cannot cover the same calendar days; overlapping requests are rejected.
+- **Date validation**: the expense date (`data`) cannot be in the future relative to the submission date (`data_presentazione`).
 
 ### Routes
 
@@ -122,4 +138,4 @@ Hard constraints for any change in this repo:
 
 ## Note
 
-`docs/` contains a newer reference law (Circolare MEF 18/2026), but the code currently implements **Circolare MEF n. 41/2024** (`rules.RIFERIMENTO_NORMATIVO`). Don't assume the constants in `rules.py` reflect the PDF unless explicitly asked to update them.
+The code implements **Circolare MEF n. 18/2026** (`rules.RIFERIMENTO_NORMATIVO`) with a transitional regime: requests with an expense date up to 31/12/2025 continue to use the parameters of Circolare MEF n. 41/2024 (`MASSIMALI_2025`); from 01/01/2026 the updated parameters apply (`MASSIMALI_2026`). The function `rules.parametri_per_data(data)` selects the correct set based on the expense date string.
