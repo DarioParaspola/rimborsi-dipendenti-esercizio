@@ -70,3 +70,79 @@ class TestCalcola:
             "esente_teorica": 154.94,
             "capienza_plafond": 100.0,
         }
+
+
+# ---------------------------------------------------------------------------
+# Step 2 – calcolo per data: massimali e plafond dipendono da parametri_per_data
+# Questi test sono ROSSI finché calculator non chiama parametri_per_data(richiesta["data"])
+# ---------------------------------------------------------------------------
+
+
+class TestMassimaleTeorico2026:
+    """Casi con data >= 2026-01-01: devono usare i massimali Circolare MEF 18/2026."""
+
+    def test_trasferta_italia_2026_usa_tariffa_50_euro_al_giorno(self):
+        # 50,00 × 2 gg = 100,00; con tariffa 2025 (46,48) darebbe 92,96 → ROSSO
+        r = richiesta(categoria="trasferta_italia", data="2026-03-10", giorni=2)
+        assert calculator.massimale_teorico(r) == 100.00
+
+    def test_chilometrico_2026_usa_tariffa_0_45_per_km(self):
+        # 0,45 × 100 km = 45,00; con tariffa 2025 (0,42) darebbe 42,00 → ROSSO
+        r = richiesta(categoria="chilometrico", data="2026-03-10", km=100)
+        assert calculator.massimale_teorico(r) == 45.00
+
+    def test_alloggio_2026_usa_massimale_170_per_notte(self):
+        # 170,00 × 3 notti = 510,00; con tariffa 2025 (150,00) darebbe 450,00 → ROSSO
+        r = richiesta(categoria="alloggio", data="2026-03-10", notti=3)
+        assert calculator.massimale_teorico(r) == 510.00
+
+
+class TestCalcola2026:
+    """Plafond 2026 = 1400,00; con data 2026 il calcola deve usare MASSIMALI_2026."""
+
+    def test_plafond_2026_capienza_residua_limita_esente(self):
+        # plafond 2026 = 1400; esente_gia=1390 → capienza=10
+        # pasto 3 gg, tariffa 10,00 → massimale 30,00; importo 50,00 → esente_teorica=30,00
+        # quota_esente = min(30,00; 10,00) = 10,00; imponibile = 50,00-10,00 = 40,00
+        r = richiesta(categoria="pasto", data="2026-03-10", giorni=3, importo=50.0)
+        esente, imponibile, dettaglio = calculator.calcola(r, esente_gia_riconosciuta=1390.0)
+        assert esente == 10.00
+        assert imponibile == 40.00
+        assert dettaglio["capienza_plafond"] == 10.00
+
+    def test_plafond_2026_non_confuso_con_plafond_2025(self):
+        # Con plafond 2025 (1200) e esente_gia=1390 la capienza sarebbe 0 (già saturata).
+        # Con plafond 2026 (1400) la capienza è 10: verificare che non sia 0.
+        r = richiesta(categoria="pasto", data="2026-03-10", giorni=3, importo=50.0)
+        esente, _, _ = calculator.calcola(r, esente_gia_riconosciuta=1390.0)
+        assert esente > 0.00
+
+    def test_dettaglio_capienza_plafond_2026_con_esente_gia_1390(self):
+        r = richiesta(categoria="pasto", data="2026-03-10", giorni=3, importo=50.0)
+        _, _, dettaglio = calculator.calcola(r, esente_gia_riconosciuta=1390.0)
+        assert dettaglio["capienza_plafond"] == 10.00
+
+
+class TestRegimeTransitorio2025:
+    """Caso 6.6 – pasto con data 2025: deve usare i parametri previgenti (41/2024)."""
+
+    def test_caso_6_6_pasto_3_giorni_data_dicembre_2025_massimale_24(self):
+        # 8,00 × 3 gg = 24,00 (tariffa 2025); con tariffa 2026 (10,00) darebbe 30,00
+        r = richiesta(categoria="pasto", data="2025-12-18", giorni=3, importo=30.0)
+        assert calculator.massimale_teorico(r) == 24.00
+
+    def test_caso_6_6_pasto_data_2025_esente_24_imponibile_6(self):
+        # importo=30,00; massimale=24,00; esente_gia=0 → capienza=1200 → esente=24,00; imponibile=6,00
+        r = richiesta(categoria="pasto", data="2025-12-18", giorni=3, importo=30.0)
+        esente, imponibile, _ = calculator.calcola(r, esente_gia_riconosciuta=0.0)
+        assert esente == 24.00
+        assert imponibile == 6.00
+
+    def test_caso_6_6_plafond_2025_capienza_10_non_210(self):
+        # plafond 2025 = 1200; esente_gia=1190 → capienza=10,00
+        # Con plafond 2026 (1400) la capienza sarebbe 210: verifichiamo che sia 10
+        r = richiesta(categoria="pasto", data="2025-12-18", giorni=3, importo=30.0)
+        esente, imponibile, dettaglio = calculator.calcola(r, esente_gia_riconosciuta=1190.0)
+        assert dettaglio["capienza_plafond"] == 10.00
+        assert esente == 10.00
+        assert imponibile == 20.00
